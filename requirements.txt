@@ -1,4 +1,4 @@
-hidapi
-pyusb
-libusb-package
-vgamepad
+hidapi==0.16.0
+pyusb==1.3.1
+libusb-package==1.0.30.1
+vgamepad==0.2.0

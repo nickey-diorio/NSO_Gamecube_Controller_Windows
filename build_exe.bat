@@ -1,17 +1,17 @@
 @echo off
 setlocal
-REM Builds dist\NSO-GC-Bridge.exe (GUI app with GameCube icon)
+REM Builds dist\NSO-GC-Bridge.exe (requires Windows Python 3.10+, tested on 3.12)
 
 where python >nul 2>nul
 if errorlevel 1 (
-  echo Error: Python 3.9+ was not found on PATH.
+  echo Error: Python 3.10+ was not found on PATH.
   pause
   exit /b 1
 )
 
-python -m pip install -r requirements.txt pyinstaller
+python -m pip install --require-hashes --no-deps -r requirements-lock.txt
 if errorlevel 1 (
-  echo Error: Failed to install dependencies.
+  echo Error: Failed to install locked dependencies.
   pause
   exit /b 1
 )
