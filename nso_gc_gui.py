@@ -48,21 +48,21 @@ class ControllerCanvas(tk.Canvas):
     def _build(self):
         # Left & Right Trigger Bars
         self.create_text(88, 18, text="L TRIGGER", fill=MUTED, font=("Segoe UI", 8, "bold"))
-        self.create_rectangle(30, 28, 146, 44, fill="#171622", outline=CARD_EDGE, width=1)
-        self.lt_bar = self.create_rectangle(31, 29, 31, 43, fill=ACCENT, outline="")
-        self.lt_txt = self.create_text(154, 36, text="0", fill=MUTED, font=("Consolas", 8), anchor="w")
+        self.create_rectangle(24, 28, 134, 44, fill="#171622", outline=CARD_EDGE, width=1)
+        self.lt_bar = self.create_rectangle(25, 29, 25, 43, fill=ACCENT, outline="")
+        self.lt_txt = self.create_text(140, 36, text="0", fill=MUTED, font=("Consolas", 8), anchor="w")
 
-        self.create_text(452, 18, text="R TRIGGER", fill=MUTED, font=("Segoe UI", 8, "bold"))
-        self.create_rectangle(394, 28, 510, 44, fill="#171622", outline=CARD_EDGE, width=1)
-        self.rt_bar = self.create_rectangle(395, 29, 395, 43, fill=ACCENT, outline="")
-        self.rt_txt = self.create_text(386, 36, text="0", fill=MUTED, font=("Consolas", 8), anchor="e")
+        self.create_text(460, 18, text="R TRIGGER", fill=MUTED, font=("Segoe UI", 8, "bold"))
+        self.create_rectangle(406, 28, 516, 44, fill="#171622", outline=CARD_EDGE, width=1)
+        self.rt_bar = self.create_rectangle(407, 29, 407, 43, fill=ACCENT, outline="")
+        self.rt_txt = self.create_text(400, 36, text="0", fill=MUTED, font=("Consolas", 8), anchor="e")
 
-        # Shoulder / Center indicators
+        # Shoulder / Center indicators (clear gap from trigger readouts)
         self.btn_items = {}
-        self.btn_items[br.X_LB] = self._pill(184, 28, 224, 44, "ZL")
-        self.btn_items[br.X_BACK] = self._pill(232, 28, 266, 44, "CAP")
-        self.btn_items[br.X_GUIDE] = self._pill(274, 28, 308, 44, "HOME")
-        self.btn_items[br.X_RB] = self._pill(316, 28, 356, 44, "Z")
+        self.btn_items[br.X_LB] = self._pill(184, 28, 220, 44, "ZL")
+        self.btn_items[br.X_BACK] = self._pill(226, 28, 262, 44, "CAP")
+        self.btn_items[br.X_GUIDE] = self._pill(268, 28, 314, 44, "HOME")
+        self.btn_items[br.X_RB] = self._pill(320, 28, 356, 44, "Z")
 
         # Left Analog Stick (octagonal gate style)
         self.lx_c, self.ly_c, self.stick_r = 92, 118, 46
@@ -131,13 +131,13 @@ class ControllerCanvas(tk.Canvas):
         self.coords(self.r_dz, self.rx_c - dz_rr, self.ry_c - dz_rr, self.rx_c + dz_rr, self.ry_c + dz_rr)
 
         # Analog trigger bars
-        lw = int(114 * (lt / 255.0))
-        self.coords(self.lt_bar, 31, 29, 31 + lw, 43)
+        lw = int(108 * (lt / 255.0))
+        self.coords(self.lt_bar, 25, 29, 25 + lw, 43)
         self.itemconfig(self.lt_bar, fill=AMBER if lt >= 255 else ACCENT)
         self.itemconfig(self.lt_txt, text=f"{lt}" + ("!" if lt >= 255 else ""), fill=AMBER if lt >= 255 else MUTED)
 
-        rw = int(114 * (rt / 255.0))
-        self.coords(self.rt_bar, 395, 29, 395 + rw, 43)
+        rw = int(108 * (rt / 255.0))
+        self.coords(self.rt_bar, 407, 29, 407 + rw, 43)
         self.itemconfig(self.rt_bar, fill=AMBER if rt >= 255 else ACCENT)
         self.itemconfig(self.rt_txt, text=f"{rt}" + ("!" if rt >= 255 else ""), fill=AMBER if rt >= 255 else MUTED)
 
@@ -169,8 +169,8 @@ class BridgeApp:
         self.root = root
         self.root.title(f"NSO GameCube Controller Bridge v{br.__version__}")
         self.root.configure(bg=BG)
-        self.root.geometry("596x640")
-        self.root.minsize(576, 560)
+        self.root.geometry("820x695")
+        self.root.minsize(780, 620)
 
         ico = _asset_path(os.path.join("assets", "app.ico"))
         if os.path.exists(ico):
@@ -232,9 +232,12 @@ class BridgeApp:
         wrap = tk.Frame(self.root, bg=BG, padx=16, pady=12)
         wrap.pack(fill="both", expand=True)
 
-        # Live input monitor
-        self.monitor = ControllerCanvas(wrap)
-        self.monitor.pack(fill="x", pady=(0, 10))
+        # Live input monitor (centered inside card so canvas keeps clean proportions at any DPI)
+        mon_wrap = tk.Frame(wrap, bg=CARD, highlightbackground=CARD_EDGE, highlightthickness=1)
+        mon_wrap.pack(fill="x", pady=(0, 10))
+        self.monitor = ControllerCanvas(mon_wrap)
+        self.monitor.configure(highlightthickness=0)
+        self.monitor.pack(anchor="center", padx=6, pady=4)
 
         # Controls card
         ctrl = tk.Frame(wrap, bg=CARD, highlightbackground=CARD_EDGE, highlightthickness=1, padx=14, pady=10)
@@ -274,12 +277,12 @@ class BridgeApp:
                            bg=CARD, fg=TEXT, selectcolor="#171622", activebackground=CARD,
                            activeforeground=TEXT, font=("Segoe UI", 9, "bold")).pack(side="left", padx=(2, 2))
 
-        tk.Label(r2, text="   Deadzone:", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(side="left")
+        tk.Label(r2, text="Deadzone:", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(side="left", padx=(14, 0))
         self.dz_label = tk.Label(r2, text="5%", bg=CARD, fg=TEXT, width=4, font=("Consolas", 9, "bold"))
-        self.dz_scale = ttk.Scale(r2, from_=0.0, to=0.30, orient="horizontal", length=96,
+        self.dz_scale = ttk.Scale(r2, from_=0.0, to=0.30, orient="horizontal", length=110,
                                   variable=self.deadzone_var, style="GC.Horizontal.TScale",
                                   command=lambda _v: self.dz_label.config(text=f"{int(round(self.deadzone_var.get()*100))}%"))
-        self.dz_scale.pack(side="left", padx=(4, 2))
+        self.dz_scale.pack(side="left", padx=(6, 2))
         self.dz_label.pack(side="left")
 
         tk.Checkbutton(r2, text="Rumble", variable=self.rumble_var,
@@ -287,7 +290,7 @@ class BridgeApp:
                        activeforeground=TEXT, font=("Segoe UI", 9)).pack(side="right")
         tk.Checkbutton(r2, text="Minimal init", variable=self.minimal_var,
                        bg=CARD, fg=MUTED, selectcolor="#171622", activebackground=CARD,
-                       activeforeground=TEXT, font=("Segoe UI", 8)).pack(side="right", padx=(0, 8))
+                       activeforeground=TEXT, font=("Segoe UI", 8)).pack(side="right", padx=(0, 10))
 
         # Activity Log
         log_hdr = tk.Frame(wrap, bg=BG)
@@ -424,7 +427,13 @@ class BridgeApp:
         dlg = tk.Toplevel(self.root)
         dlg.title("One-Time Setup Guide")
         dlg.configure(bg=BG)
-        dlg.geometry("460x320")
+        dlg.geometry("580x455")
+        ico = _asset_path(os.path.join("assets", "app.ico"))
+        if os.path.exists(ico):
+            try:
+                dlg.iconbitmap(ico)
+            except Exception:
+                pass
         dlg.transient(self.root)
         dlg.grab_set()
 
