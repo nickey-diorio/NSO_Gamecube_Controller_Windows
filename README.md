@@ -1,149 +1,85 @@
 # NSO GameCube Controller Bridge (Windows, USB)
 
-Use your **Nintendo Switch Online (Switch 2) GameCube controller** on Windows 10/11 over **USB-C**. It maps to a standard Xbox 360 pad (with analog triggers and rumble), so it works right away in Dolphin, Steam, and most PC games.
+This tool lets you use the Nintendo Switch Online (Switch 2) GameCube controller on Windows 10 or 11 over USB-C. It exposes the controller as a virtual Xbox 360 pad with analog triggers and rumble, so it works with Dolphin, Steam, and any XInput game.
+
+<!-- NICKEY: 1-2 sentences in your words on why you built this / what was annoying to figure out -->
 
 <p align="center">
-  <img src="assets/screenshots/ui-main.png" alt="NSO GameCube Controller Bridge desktop app window" width="640">
+  <img src="assets/screenshots/ui-main.png" alt="NSO GameCube Controller Bridge main window" width="640">
 </p>
 
-> Just a heads up: this is an unofficial side project and not affiliated with Nintendo. Wired USB-C only (no Bluetooth).
+Limits: unofficial project, not affiliated with Nintendo. Wired USB-C only (no Bluetooth), and Windows only.
 
----
+## Setup
 
-## Setup (takes about 2 minutes)
+Full step-by-step instructions (with `joy.cpl` check, troubleshooting, how to undo, checksum check, and FAQ) are in **[docs/SETUP.md](docs/SETUP.md)**.
 
-No Python or command prompt needed.
-
-### 1. Download the `.exe`
-Grab **`NSO-GC-Bridge.exe`** from the **[Releases page](https://github.com/nickey-diorio/NSO_Gamecube_Controller_Windows/releases/latest)** and drop it wherever you like (Desktop, Games folder, etc.).
-
-*(Windows SmartScreen might pop up saying "Windows protected your PC" since I don't pay for a code-signing cert. Click **More info → Run anyway**, or build it yourself from the source code below if you'd rather.)*
-
-### 2. Install ViGEmBus *(one time only)*
-This free driver lets Windows create a virtual Xbox 360 controller:
-- Download and run **`ViGEmBus_Setup_x64.msi`** from **[ViGEmBus Releases](https://github.com/nefarius/ViGEmBus/releases)**.
-- Restart your PC if it asks.
-
-### 3. Set up the USB driver with Zadig *(one time only)*
-The controller stays silent over USB until the app sends a quick wake-up command, which needs the **WinUSB** driver on **Interface 1 only**:
-1. Plug your NSO GameCube controller into your PC using a **USB-C data cable**.
-2. Download and open **[Zadig](https://zadig.akeo.ie)**.
-3. Click **Options → List All Devices**.
-4. In the dropdown menu, pick the entry that says **`Interface 1`** (USB ID **`057E 2073`**).
-   > **Important:** Leave **Interface 0** alone! That is the regular controller interface the app reads buttons from.
-5. Make sure the target driver on the right says **WinUSB**, then click **Install Driver** (or **Replace Driver**).
-6. Unplug and plug the controller back in.
+Short version:
+1. Download `NSO-GC-Bridge.exe` from [Releases](https://github.com/nickey-diorio/NSO_Gamecube_Controller_Windows/releases). *(Note: `v1.1.1` currently has no exe attached while the release workflow is being updated; use `v1.1.0` or run from source until then.)*
+2. Install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) and reboot if asked.
+3. Plug in the controller with a USB-C data cable, open [Zadig](https://zadig.akeo.ie), turn on **Options > List All Devices**, pick **Interface 1** (`057E:2073`), and install **WinUSB**. **Do not replace Interface 0.** Unplug and replug.
+4. Run `NSO-GC-Bridge.exe` (if SmartScreen warns about an unsigned app, click **More info > Run anyway**), wait for **Connected**, and leave it open while you play.
+5. In Dolphin, pick `XInput/0/Gamepad` under *Controllers > GameCube Port 1 > Standard Controller > Configure*.
 
 <p align="center">
-  <img src="assets/screenshots/ui-setup-guide.png" alt="Built-in One-Time Setup Guide window" width="480">
+  <img src="assets/screenshots/ui-active.png" alt="Live input monitor showing sticks, analog triggers, and buttons" width="640">
 </p>
-
-### 4. Open `NSO-GC-Bridge.exe`
-The app opens and automatically starts looking for your controller. Once plugged in, the badge in the top right turns green (**`● Connected`**) and you can test every stick, trigger, and button live right on screen!
 
 <p align="center">
-  <img src="assets/screenshots/ui-active.png" alt="Live visual controller input monitor showing sticks, analog triggers, and buttons" width="640">
+  <img src="assets/screenshots/ui-setup-guide.png" alt="Built-in Setup Guide window" width="460">
 </p>
 
-### 5. Launch your game or emulator
-**Keep the app open while you play**, and start it **before** opening Dolphin, Steam, or your game.
-- **Close other controller apps** (like Steam Input for Switch controllers) if they grab the controller first.
-- **In Dolphin:** go to *Controllers → GameCube Port 1 → Standard Controller → Configure*, then pick **`XInput/0/Gamepad`** from the Device dropdown.
+## Button mapping
 
----
+- A / B / X / Y map to A / B / X / Y
+- Z maps to RB, ZL maps to LB
+- L and R analog triggers map to LT and RT (the full click snaps to 255)
+- Start maps to Start, Home maps to Guide, Capture maps to Back, C maps to R3
+- D-pad, Control Stick, and C-Stick map directly
 
-## What Each Control in the App Does
-
-| Control | What it does |
-|---|---|
-| **Start Bridge / Stop Bridge** | Turns the controller connection on or off |
-| **Test Rumble** | Sends a quick buzz so you can verify vibration works |
-| **Scan Devices** | Lists detected USB/HID devices in the log (handy if it isn't connecting) |
-| **Setup Guide** | Opens the quick one-time driver checklist with direct links |
-| **Player LED (1–4)** | Chooses which player light glows on the controller |
-| **Deadzone** | Adjusts stick center sensitivity (`0%–30%`; default `5%`) |
-| **Rumble** | Turns game vibration on or off |
-| **Minimal init** | Fallback mode for troubleshooting if your controller doesn't wake up normally |
-| **Copy Log / Clear** | Copies diagnostic messages to share in a bug report |
-
----
-
-## Button Mapping (GameCube → Xbox 360)
-
-| GameCube | Xbox 360 (XInput) |
-|---|---|
-| **A / B / X / Y** | A / B / X / Y |
-| **Z** | RB |
-| **L / R (analog)** | LT / RT *(full digital click snaps to `255`)* |
-| **ZL** | LB |
-| **Start** | Start |
-| **Home** | Guide |
-| **Capture** | Back |
-| **C button** | R3 |
-| **D-Pad & Both Sticks** | D-Pad & Both Sticks |
-
----
+Edit `BUTTON_MAP` near the top of `nso_gc_bridge.py` to change bindings.
 
 ## Troubleshooting
 
-| Problem | What to try |
-|---|---|
-| **"Could not create the virtual Xbox 360 controller"** | Install **ViGEmBus** (Step 2) and restart Windows. |
-| **"Access denied" or can't open vendor interface** | Make sure **WinUSB** is installed on **Interface 1** only in Zadig (Step 3), close Steam/other controller apps, then unplug and replug. |
-| **Connected, but no buttons react** | Check the **Activity Log** or click **Scan Devices**. Try toggling **Minimal init**, or unplug and replug the cable (make sure it's a data cable, not charge-only). |
-| **Game detects two controllers at once** | Hide the raw physical controller using **[HidHide](https://github.com/nefarius/HidHide)** so games only see the virtual Xbox 360 pad. |
-| **Antivirus / SmartScreen warning** | Normal for unsigned PyInstaller executables. You can inspect the code and build the `.exe` yourself below, or run `nso_gc_gui.py` directly with Python. |
+- Virtual controller error: install ViGEmBus and reboot.
+- Access denied / vendor interface error: install WinUSB on **Interface 1** only, close Steam or other controller apps, and replug.
+- Connected with no input: try **Scan Devices**, toggle **Minimal init**, or test another USB-C data cable.
+- Double input in a game: hide the physical pad with [HidHide](https://github.com/nefarius/HidHide).
 
----
+## Reporting a bug
 
-## For Tinkerers & Developers
+Open a GitHub issue and include your Windows version, what you tried, and the output of:
 
-<details>
-<summary>Command-line mode, flags, building from source, and tests</summary>
-
-### Run from source
 ```text
-pip install -r requirements.txt
+python nso_gc_bridge.py --list-devices
+python nso_gc_bridge.py --cli --dump
+```
+
+Please do not post personal contact info. For security issues, see [SECURITY.md](SECURITY.md).
+
+## Build or run from source
+
+Requires Windows Python 3.10+ (tested on 3.12):
+
+```text
+python -m pip install --require-hashes --no-deps -r requirements-lock.txt
 python nso_gc_gui.py
 ```
 
-### Command-line mode
-Pass `--cli` to run without the desktop window (for example `python nso_gc_bridge.py --cli --dump`):
+CLI mode: `python nso_gc_bridge.py --cli` (flags: `--player 1-4`, `--deadzone 0.05`, `--no-rumble`, `--rumble-interval-ms 4`, `--test-rumble`, `--minimal-init`, `--no-init`, `--hid-index N`, `--list-devices`, `--dump`, `--version`).
 
-```text
---player 1-4            player LED pattern (default 1)
---deadzone 0.05         radial stick deadzone 0.0..0.5 (default 0.05)
---no-rumble             disable rumble forwarding
---rumble-interval-ms 4  rumble pulse period in ms, >= 1 (default 4)
---test-rumble           buzz twice after connecting
---minimal-init          send only report-format + LED setup commands
---no-init               skip USB setup commands (diagnostics)
---hid-index N           pick a different HID entry if several are listed
---list-devices          list detected USB/HID entries and exit
---dump                  print raw input reports (diagnostics)
---version               print version and exit
-```
+Run `build_exe.bat` to build `dist\NSO-GC-Bridge.exe`, and run tests with:
 
-To remap buttons, edit `BUTTON_MAP` near the top of `nso_gc_bridge.py`.
-
-### Build `NSO-GC-Bridge.exe` yourself
-Run `build_exe.bat` on Windows (Python 3.9+), or push a version tag (like `v1.1.1`) to trigger the GitHub Actions release workflow (`.github/workflows/release.yml`).
-
-### Run unit tests
 ```text
 python -m unittest discover -s tests -v
 ```
 
-### How it works
-Setup commands go to the vendor interface's bulk endpoints (`pyusb` / `libusb`), input reports (report id `0x0A`, or unified `0x05`) are read from the HID interface (`hidapi`), converted, and sent to a ViGEm virtual Xbox 360 pad (`vgamepad`). The GameCube controller's on/off ERM rumble motor is driven with HID output reports (report id `3`), pulsed using error diffusion so different strengths feel distinct.
+## How it works
 
-</details>
-
----
+Setup commands go to the vendor interface bulk endpoints (`pyusb` / `libusb`). Input reports (`0x0A`, or unified `0x05`) are read from HID (`hidapi`) and forwarded to a ViGEm virtual Xbox 360 controller (`vgamepad`). Rumble pulses HID output report `3` with error diffusion so different strengths feel distinct on the GameCube's on/off motor.
 
 ## Credits
 
-Protocol knowledge from the community: Linux kernel `hid-nintendo` Switch 2 patches (Vicki Pfau), [NSO-GameCube-Controller-Pairing-App](https://github.com/RyanCopley/NSO-GameCube-Controller-Pairing-App) (RyanCopley, BLE notes), [BlueRetro](https://github.com/darthcloud/BlueRetro), and [ndeadly/switch2_controller_research](https://github.com/ndeadly/switch2_controller_research).  
-Built with [vgamepad](https://github.com/yannbouteiller/vgamepad), ViGEmBus, hidapi, and PyUSB.
+Protocol notes from Linux kernel `hid-nintendo` Switch 2 patches (Vicki Pfau), [NSO-GameCube-Controller-Pairing-App](https://github.com/RyanCopley/NSO-GameCube-Controller-Pairing-App) (RyanCopley), [BlueRetro](https://github.com/darthcloud/BlueRetro), and [ndeadly/switch2_controller_research](https://github.com/ndeadly/switch2_controller_research). Built with [vgamepad](https://github.com/yannbouteiller/vgamepad), ViGEmBus, hidapi, and PyUSB.
 
-Project by **Nickey Diorio** — [nickeydiorio.com](https://nickeydiorio.com)
+Project by Nickey Diorio ([nickeydiorio.com](https://nickeydiorio.com)).
