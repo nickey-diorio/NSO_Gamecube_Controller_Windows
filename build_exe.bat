@@ -1,10 +1,32 @@
 @echo off
-REM Builds dist\NSO-GC-Bridge.exe  (run this on Windows, in this folder)
+setlocal
+REM Builds dist\NSO-GC-Bridge.exe (GUI app with GameCube icon)
+
+where python >nul 2>nul
+if errorlevel 1 (
+  echo Error: Python 3.9+ was not found on PATH.
+  pause
+  exit /b 1
+)
+
 python -m pip install -r requirements.txt pyinstaller
-python -m PyInstaller --noconfirm --onefile --console --name NSO-GC-Bridge ^
+if errorlevel 1 (
+  echo Error: Failed to install dependencies.
+  pause
+  exit /b 1
+)
+
+python -m PyInstaller --noconfirm --onefile --windowed --name NSO-GC-Bridge ^
+  --icon "assets\app.ico" --add-data "assets\app.ico;assets" ^
   --collect-all vgamepad --collect-all libusb_package ^
-  --hidden-import hid --hidden-import usb.backend.libusb1 ^
+  --hidden-import hid --hidden-import usb.backend.libusb1 --hidden-import nso_gc_gui ^
   nso_gc_bridge.py
+if errorlevel 1 (
+  echo Error: PyInstaller build failed.
+  pause
+  exit /b 1
+)
+
 echo.
 echo Done. Your program is: dist\NSO-GC-Bridge.exe
 pause

@@ -19,8 +19,8 @@ How it works
 
 Protocol details come from the Linux kernel's hid-nintendo Switch 2 patches
 (Vicki Pfau / Valve), the NSO GameCube BLE protocol notes by RyanCopley and
-research by BlueRetro / ndeadly. This script is NOT tested against real hardware
-by its author - use --dump / --test-rumble to verify on your machine.
+research by BlueRetro / ndeadly. Tested on one controller / one PC so far;
+use --list-devices / --dump / --test-rumble to verify on your machine.
 
 Setup (one time)
 ----------------
@@ -38,7 +38,7 @@ import sys
 import threading
 import time
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 VID, PID = 0x057E, 0x2073
 GC_REPORT_ID = 0x0A          # input report id for the GameCube controller
@@ -95,7 +95,11 @@ class AxisCal:
         self.neutral, self.negative, self.positive = neutral, negative, positive
 
     def valid(self):
-        return bool(self.neutral and self.negative and self.positive)
+        return (
+            100 <= self.neutral <= 3995
+            and self.negative >= 100
+            and self.positive >= 100
+        )
 
 
 def parse_stick_cal(d):
@@ -137,11 +141,12 @@ def conv_stick(b0, b1, b2, cals, deadzone):
     ry = (b1 >> 4) | (b2 << 4)
     x = conv_axis(rx, cals[0])
     y = conv_axis(ry, cals[1])          # raw "up" is positive, same as XInput
-    if deadzone > 0:
+    dz = _clamp(deadzone, 0.0, 0.95)
+    if dz > 0:
         mag = math.hypot(x, y) / 32767.0
-        if mag < deadzone:
+        if mag < dz:
             return 0, 0
-        scale = (min(mag, 1.0) - deadzone) / (1.0 - deadzone) / mag
+        scale = (min(mag, 1.0) - dz) / (1.0 - dz) / mag
         x, y = int(x * scale), int(y * scale)
     return _clamp(x, -32768, 32767), _clamp(y, -32768, 32767)
 
@@ -278,8 +283,8 @@ class UsbConfig:
 
     def transact(self, cmd, sub, payload=b"", timeout=600):
         self.write(build_cmd(cmd, sub, payload))
-        end = time.time() + timeout / 1000.0
-        while time.time() < end:
+        end = time.monotonic() + timeout / 1000.0
+        while time.monotonic() < end:
             r = self._read(100)
             if r and len(r) >= 8 and r[0] == cmd and r[3] == sub:
                 return r
@@ -346,10 +351,12 @@ class Rumble:
 
     def __init__(self, send_report, interval=0.004):
         self.send_report = send_report
-        self.interval = interval
+        self.interval = max(0.001, float(interval))
         self.amp = 0                      # 0..65535
         self._evt = threading.Event()
         self._stop = False
+        self._active = False
+        self._lock = threading.Lock()
         self._seq = 0
         self._t = threading.Thread(target=self._run, daemon=True)
         self._t.start()
@@ -358,10 +365,21 @@ class Rumble:
         self.amp = _clamp(int(amp), 0, 65535)
         self._evt.set()
 
-    def close(self):
+    def stop_now(self):
+        """Immediately silence the motor (call before closing HID/USB handles)."""
         self.amp = 0
+        self._evt.set()
+        with self._lock:
+            if self._active:
+                self._emit(self.STOP)
+                self._active = False
+
+    def close(self):
+        self.stop_now()
         self._stop = True
         self._evt.set()
+        if self._t.is_alive():
+            self._t.join(timeout=0.25)
 
     def _emit(self, state):
         buf = bytearray(64)
@@ -372,57 +390,126 @@ class Rumble:
         self.send_report(bytes(buf))
 
     def _run(self):
-        err, active = 0, False
-        while not self._stop:
-            amp = self.amp
-            if amp == 0:
-                if active:
-                    self._emit(self.STOP)
-                    active, err = False, 0
-                self._evt.wait()
-                self._evt.clear()
-                continue
-            active = True
-            if err < amp:
-                self._emit(self.ON)
-                err += 65535 - amp
-            else:
-                self._emit(self.OFF)
-                err -= amp
-            time.sleep(self.interval)
+        err = 0
+        try:
+            while not self._stop:
+                amp = self.amp
+                if amp == 0:
+                    with self._lock:
+                        if self._active:
+                            self._emit(self.STOP)
+                            self._active = False
+                            err = 0
+                    self._evt.wait()
+                    self._evt.clear()
+                    continue
+                with self._lock:
+                    self._active = True
+                    if err < amp:
+                        self._emit(self.ON)
+                        err += 65535 - amp
+                    else:
+                        self._emit(self.OFF)
+                        err -= amp
+                time.sleep(self.interval)
+        finally:
+            with self._lock:
+                if self._active:
+                    try:
+                        self._emit(self.STOP)
+                    except Exception:
+                        pass
+                    self._active = False
 
 
 # =================================================================================
 # Main bridge
 # =================================================================================
+def scan_devices_lines():
+    """Return detected libusb and HID entries for 057E:2073 as log lines."""
+    lines = ["Scanning for NSO GameCube controller (%04X:%04X)..." % (VID, PID)]
+    lines.append("[USB / libusb]")
+    try:
+        import usb.core
+        try:
+            import libusb_package
+            backend = libusb_package.get_libusb1_backend()
+        except Exception:
+            backend = None
+        devs = list(usb.core.find(find_all=True, idVendor=VID, idProduct=PID, backend=backend) or [])
+        if not devs:
+            lines.append("  (none visible to libusb - plug in via USB-C and install WinUSB on Interface 1)")
+        for d in devs:
+            lines.append("  bus=%s addr=%s" % (d.bus, d.address))
+            try:
+                cfg = d.get_active_configuration()
+                for intf in cfg:
+                    lines.append("    interface=%d class=0x%02X" % (intf.bInterfaceNumber, intf.bInterfaceClass))
+            except Exception as e:
+                lines.append("    (could not inspect configuration: %s)" % e)
+    except Exception as e:
+        lines.append("  (pyusb unavailable: %s)" % e)
+
+    lines.append("[HID / hidapi]")
+    try:
+        import hid
+        devs = sorted(hid.enumerate(VID, PID), key=lambda d: (d.get("interface_number", 0), str(d.get("path"))))
+        if not devs:
+            lines.append("  (no HID entries found)")
+        for i, d in enumerate(devs):
+            lines.append("  HID #%d: interface=%s usage_page=0x%04X usage=0x%04X product=%r" % (
+                i, d.get("interface_number"), d.get("usage_page", 0), d.get("usage", 0), d.get("product_string")))
+    except Exception as e:
+        lines.append("  (hidapi unavailable: %s)" % e)
+    return lines
+
+
+def list_devices():
+    """Print detected libusb and HID entries for 057E:2073."""
+    for line in scan_devices_lines():
+        print(line)
+
+
 def open_hid(index=0):
     import hid
     devs = [d for d in hid.enumerate(VID, PID)]
     if not devs:
         return None
     devs.sort(key=lambda d: (d.get("interface_number", 0), str(d.get("path"))))
+    chosen = index
+    if index < 0 or index >= len(devs):
+        print("  warning: --hid-index %d out of range (0..%d); using %d" % (
+            index, len(devs) - 1, max(0, min(index, len(devs) - 1))))
+        chosen = max(0, min(index, len(devs) - 1))
     for i, d in enumerate(devs):
         print("  HID #%d: interface=%s usage_page=0x%04X usage=0x%04X%s" % (
             i, d.get("interface_number"), d.get("usage_page", 0), d.get("usage", 0),
-            "   <-- using this" if i == index else ""))
+            "   <-- using this" if i == chosen else ""))
     h = hid.device()
-    h.open_path(devs[min(index, len(devs) - 1)]["path"])
+    h.open_path(devs[chosen]["path"])
     return h
 
 
 def run(args):
     import vgamepad as vg
 
+    timer_active = False
     if sys.platform == "win32":
         try:      # 1 ms timer so the rumble pulses are not stretched to 15 ms
             import ctypes
-            ctypes.windll.winmm.timeBeginPeriod(1)
+            timer_active = ctypes.windll.winmm.timeBeginPeriod(1) == 0
         except Exception:
             pass
 
     try:
         pad = vg.VX360Gamepad()
     except Exception as e:
+        if timer_active:
+            try:
+                import ctypes
+                ctypes.windll.winmm.timeEndPeriod(1)
+            except Exception:
+                pass
         print("Could not create the virtual Xbox 360 controller: %s\n"
               "The ViGEmBus driver is probably not installed. Install it from\n"
               "https://github.com/nefarius/ViGEmBus/releases (ViGEmBus_Setup_x64.msi), reboot, and try again." % e)
@@ -476,11 +563,11 @@ def run(args):
                         rumble.set_level(65535); time.sleep(0.4)
                         rumble.set_level(0); time.sleep(0.3)
 
-                last, last_t, got_any, t0 = None, 0, False, time.time()
-                count, count_t, seen_ids = 0, time.time(), set()
+                last, last_t, got_any, t0 = None, 0.0, False, time.monotonic()
+                count, count_t, seen_ids = 0, time.monotonic(), set()
                 while True:
                     d = h.read(64, 200)
-                    now = time.time()
+                    now = time.monotonic()
                     if not d:
                         if not got_any and now - t0 > 4:
                             print("no input reports received from the HID interface in 4 s. "
@@ -519,7 +606,7 @@ def run(args):
             except Exception as e:
                 print("connection problem: %s\nretrying in 2 s ..." % e)
             finally:
-                rumble.set_level(0)
+                rumble.stop_now()
                 state["hid"] = None
                 state["cfg"] = None
                 for obj in (h,):
@@ -540,6 +627,12 @@ def run(args):
         time.sleep(0.05)
         pad.reset()
         pad.update()
+        if timer_active:
+            try:
+                import ctypes
+                ctypes.windll.winmm.timeEndPeriod(1)
+            except Exception:
+                pass
 
 
 def _pause_if_frozen():
@@ -550,21 +643,199 @@ def _pause_if_frozen():
             pass
 
 
+def _deadzone_arg(val):
+    f = float(val)
+    if not (0.0 <= f <= 0.5):
+        raise argparse.ArgumentTypeError("deadzone must be between 0.0 and 0.5")
+    return f
+
+
+def _interval_arg(val):
+    f = float(val)
+    if f < 1.0:
+        raise argparse.ArgumentTypeError("rumble interval must be >= 1.0 ms")
+    return f
+
+
+def run_bridge_gui(stop_event, get_opts, rumble_test_event, on_log, on_status, on_state):
+    """Background bridge loop designed for the tkinter GUI."""
+    try:
+        import vgamepad as vg
+    except Exception as e:
+        on_status("Missing deps", "#ff5c6c", False)
+        on_log(f"vgamepad not available: {e}")
+        return
+
+    timer_active = False
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            timer_active = ctypes.windll.winmm.timeBeginPeriod(1) == 0
+        except Exception:
+            pass
+
+    try:
+        pad = vg.VX360Gamepad()
+    except Exception as e:
+        if timer_active:
+            try:
+                import ctypes
+                ctypes.windll.winmm.timeEndPeriod(1)
+            except Exception:
+                pass
+        on_status("Driver needed", "#ff5c6c", False)
+        on_log(f"Could not create virtual Xbox 360 pad: {e}")
+        on_log("Click 'Setup Guide' above to install ViGEmBus, then reboot.")
+        return
+
+    state = {"hid": None, "cfg": None, "warned": False}
+
+    def send_report(buf):
+        h = state["hid"]
+        try:
+            if h is not None and h.write(buf) >= 0:
+                return
+        except Exception:
+            pass
+        cfg = state["cfg"]
+        if cfg is not None:
+            try:
+                cfg.write(buf)
+                return
+            except Exception:
+                pass
+        if not state["warned"]:
+            state["warned"] = True
+            on_log("Warning: rumble packet could not be sent (neither HID nor bulk accepted it).")
+
+    opts0 = get_opts()
+    rumble = Rumble(send_report, interval=opts0.get("rumble_interval_ms", 4.0) / 1000.0)
+
+    def on_rumble(client, target, large_motor, small_motor, led_number, user_data):
+        if get_opts().get("rumble", True):
+            rumble.set_level(max(large_motor, small_motor >> 1) * 257)
+        else:
+            rumble.set_level(0)
+
+    pad.register_notification(callback_function=on_rumble)
+    on_log("Virtual Xbox 360 controller ready (ViGEmBus).")
+
+    try:
+        while not stop_event.is_set():
+            opts = get_opts()
+            cal = Calibration()
+            cfg = None
+            h = None
+            try:
+                on_status("Waiting for USB...", "#f5c542", False)
+                cfg = UsbConfig()
+                cal = initialize_controller(cfg, opts.get("player", 1), opts.get("minimal_init", False))
+                on_log(f"Controller initialized (Player {opts.get('player', 1)}).")
+                state["cfg"] = cfg
+                h = open_hid(0)
+                if h is None:
+                    raise RuntimeError("HID interface of 057E:2073 not found")
+                state["hid"] = h
+                on_status("Connected", "#39d98a", True)
+                on_log("HID opened — move a stick or press any button!")
+
+                last, got_any, t0 = None, False, time.monotonic()
+                while not stop_event.is_set():
+                    if rumble_test_event.is_set():
+                        rumble_test_event.clear()
+                        for _ in range(2):
+                            if stop_event.is_set():
+                                break
+                            rumble.set_level(65535)
+                            time.sleep(0.28)
+                            rumble.set_level(0)
+                            time.sleep(0.2)
+                    d = h.read(64, 100)
+                    now = time.monotonic()
+                    if not d:
+                        if not got_any and now - t0 > 4:
+                            on_log("No input reports in 4s. Try checking 'Minimal init', closing Steam, or replugging.")
+                            t0 = now + 3600
+                        continue
+                    d = bytes(d)
+                    dz = get_opts().get("deadzone", 0.05)
+                    if d[0] == GC_REPORT_ID and len(d) >= 15:
+                        vals = decode_report(d, cal, dz)
+                    elif d[0] == UNIFIED_REPORT_ID and len(d) >= 0x3F:
+                        vals = decode_unified(d, cal, dz)
+                    else:
+                        continue
+                    got_any = True
+                    if vals == last:
+                        continue
+                    last = vals
+                    on_state(vals)
+                    b, lt, rt, lx, ly, rx, ry = vals
+                    r = pad.report
+                    r.wButtons, r.bLeftTrigger, r.bRightTrigger = b, lt, rt
+                    r.sThumbLX, r.sThumbLY, r.sThumbRX, r.sThumbRY = lx, ly, rx, ry
+                    pad.update()
+            except Exception as e:
+                if not stop_event.is_set():
+                    on_status("Disconnected", "#f5c542", False)
+                    on_log(f"Waiting to reconnect ({e})")
+            finally:
+                rumble.stop_now()
+                state["hid"] = None
+                state["cfg"] = None
+                if h is not None:
+                    try:
+                        h.close()
+                    except Exception:
+                        pass
+                if cfg is not None:
+                    try:
+                        cfg.usb.util.dispose_resources(cfg.dev)
+                    except Exception:
+                        pass
+            for _ in range(20):
+                if stop_event.is_set():
+                    break
+                time.sleep(0.1)
+    finally:
+        rumble.close()
+        time.sleep(0.05)
+        pad.reset()
+        pad.update()
+        if timer_active:
+            try:
+                import ctypes
+                ctypes.windll.winmm.timeEndPeriod(1)
+            except Exception:
+                pass
+        on_log("Bridge stopped.")
+
+
 def main():
     p = argparse.ArgumentParser(description="NSO GameCube controller (USB) -> virtual Xbox 360 pad with rumble")
+    p.add_argument("--cli", action="store_true", help="run in console/CLI mode instead of launching the GUI")
     p.add_argument("--player", type=int, default=1, choices=[1, 2, 3, 4], help="player LED pattern")
-    p.add_argument("--deadzone", type=float, default=0.05, help="radial stick deadzone 0..0.5 (default 0.05)")
+    p.add_argument("--deadzone", type=_deadzone_arg, default=0.05, help="radial stick deadzone 0..0.5 (default 0.05)")
     p.add_argument("--no-rumble", action="store_true", help="disable rumble forwarding")
-    p.add_argument("--rumble-interval-ms", type=float, default=4.0, help="rumble pulse period (default 4)")
+    p.add_argument("--rumble-interval-ms", type=_interval_arg, default=4.0, help="rumble pulse period in ms (default 4)")
     p.add_argument("--test-rumble", action="store_true", help="buzz twice after connecting")
     p.add_argument("--minimal-init", action="store_true", help="only send report-format + LED commands")
     p.add_argument("--no-init", action="store_true", help="skip the USB setup commands (diagnostics)")
     p.add_argument("--hid-index", type=int, default=0, help="which HID entry to open (see the list printed at start)")
+    p.add_argument("--list-devices", action="store_true", help="list detected USB/HID entries and exit")
     p.add_argument("--dump", action="store_true", help="print raw input reports (diagnostics)")
     p.add_argument("--version", action="version", version="nso_gc_bridge " + __version__)
     args = p.parse_args()
     try:
-        run(args)
+        if args.list_devices:
+            list_devices()
+            return
+        use_cli = args.cli or args.dump or args.no_init or args.test_rumble or args.no_rumble
+        if use_cli:
+            run(args)
+        else:
+            import nso_gc_gui
+            nso_gc_gui.launch_gui()
     except SystemExit:
         _pause_if_frozen()
         raise
