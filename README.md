@@ -1,23 +1,23 @@
 # NSO GameCube Controller Bridge (Windows, USB)
 
-Use your **Nintendo Switch Online (Switch 2) GameCube controller** on **Windows 10 or 11** over **USB-C** — complete with **analog triggers**, **rumble**, and a **live visual input monitor**. It shows up as a standard Xbox 360 controller, so it works out of the box with **Dolphin**, **Steam**, and any XInput PC game.
+Use your **Nintendo Switch Online (Switch 2) GameCube controller** on Windows 10/11 over **USB-C**. It maps to a standard Xbox 360 pad (with analog triggers and rumble), so it works right away in Dolphin, Steam, and most PC games.
 
 <p align="center">
   <img src="assets/screenshots/ui-main.png" alt="NSO GameCube Controller Bridge desktop app window" width="640">
 </p>
 
-> **Heads up:** Unofficial hobby project, not affiliated with or endorsed by Nintendo. **Wired USB-C only** (no Bluetooth).
+> Just a heads up: this is an unofficial side project and not affiliated with Nintendo. Wired USB-C only (no Bluetooth).
 
 ---
 
-## Quick Start (5 Easy Steps)
+## Setup (takes about 2 minutes)
 
-You **do not** need Python, coding tools, or a command prompt.
+No Python or command prompt needed.
 
-### 1. Download the app
-Go to the **[Releases page](https://github.com/nickey-diorio/NSO_Gamecube_Controller_Windows/releases/latest)** and download **`NSO-GC-Bridge.exe`**. Put it anywhere convenient (like your Desktop or a Games folder).
+### 1. Download the `.exe`
+Grab **`NSO-GC-Bridge.exe`** from the **[Releases page](https://github.com/nickey-diorio/NSO_Gamecube_Controller_Windows/releases/latest)** and drop it wherever you like (Desktop, Games folder, etc.).
 
-*(Windows SmartScreen may show a blue "Windows protected your PC" warning because this is a free, unsigned indie app. Click **More info → Run anyway** — or build it yourself from source below.)*
+*(Windows SmartScreen might pop up saying "Windows protected your PC" since I don't pay for a code-signing cert. Click **More info → Run anyway**, or build it yourself from the source code below if you'd rather.)*
 
 ### 2. Install ViGEmBus *(one time only)*
 This free driver lets Windows create a virtual Xbox 360 controller:
