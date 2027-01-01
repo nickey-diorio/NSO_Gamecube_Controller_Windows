@@ -2,3 +2,14 @@ build/
 dist/
 __pycache__/
 *.spec
+.env
+.env.*
+.venv/
+venv/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
