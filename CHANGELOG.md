@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.3 (Jan 2027)
+- Set `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true` during installs so `vgamepad`'s `setup.py` does not launch an interactive ViGEmBus MSI wizard and hang headless CI builds
+- Added a 15-minute job timeout to the build job
+
 ## v1.1.2 (Jan 2027)
 - Pinned dependencies with a hashed Windows Python 3.12 lockfile (`requirements-lock.txt`)
 - Hardened the release workflow with SHA-pinned actions, split permissions, and build provenance attestation
