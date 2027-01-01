@@ -11,7 +11,7 @@ This guide walks through setting up the NSO GameCube Controller Bridge from star
 
 ## Easiest path: download the exe (no Python needed)
 
-Note: right now the `v1.1.1` GitHub release does not have the exe attached yet while the release workflow is being fixed. Until that is updated, you can grab `NSO-GC-Bridge.exe` from the [v1.1.0 release](https://github.com/nickey-diorio/NSO_Gamecube_Controller_Windows/releases/tag/v1.1.0) or run the Python source below.
+Download `NSO-GC-Bridge.exe` (and `NSO-GC-Bridge.exe.sha256` if you want to verify the file) from the [latest GitHub release](https://github.com/nickey-diorio/NSO_Gamecube_Controller_Windows/releases/latest).
 
 ## Step-by-step setup
 

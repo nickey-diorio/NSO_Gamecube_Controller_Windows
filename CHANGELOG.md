@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.2 (Jan 2027)
+- Pinned dependencies with a hashed Windows Python 3.12 lockfile (`requirements-lock.txt`)
+- Hardened the release workflow with SHA-pinned actions, split permissions, and build provenance attestation
+- Added `docs/SETUP.md`, `SECURITY.md`, Dependabot config, and updated `.gitignore`
+- Built and attached the Windows exe and SHA-256 checksum directly through GitHub Actions
+
 ## v1.1.1 (Jan 2027)
 - Widened the main window so buttons, the status badge, and the Minimal init checkbox do not clip at 125%+ Windows scaling
 - Made the Setup Guide dialog taller with the app icon so the bottom buttons fit cleanly

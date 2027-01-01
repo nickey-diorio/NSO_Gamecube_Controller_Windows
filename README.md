@@ -15,7 +15,7 @@ Limits: unofficial project, not affiliated with Nintendo. Wired USB-C only (no B
 Full step-by-step instructions (with `joy.cpl` check, troubleshooting, how to undo, checksum check, and FAQ) are in **[docs/SETUP.md](docs/SETUP.md)**.
 
 Short version:
-1. Download `NSO-GC-Bridge.exe` from [Releases](https://github.com/nickey-diorio/NSO_Gamecube_Controller_Windows/releases). *(Note: `v1.1.1` currently has no exe attached while the release workflow is being updated; use `v1.1.0` or run from source until then.)*
+1. Download `NSO-GC-Bridge.exe` from the [latest release](https://github.com/nickey-diorio/NSO_Gamecube_Controller_Windows/releases/latest) (plus the `.sha256` checksum if you want to verify it).
 2. Install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) and reboot if asked.
 3. Plug in the controller with a USB-C data cable, open [Zadig](https://zadig.akeo.ie), turn on **Options > List All Devices**, pick **Interface 1** (`057E:2073`), and install **WinUSB**. **Do not replace Interface 0.** Unplug and replug.
 4. Run `NSO-GC-Bridge.exe` (if SmartScreen warns about an unsigned app, click **More info > Run anyway**), wait for **Connected**, and leave it open while you play.
