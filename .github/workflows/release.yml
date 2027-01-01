@@ -7,24 +7,31 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  test-and-build:
-    runs-on: windows-latest
+  build:
+    runs-on: windows-2025
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up Python 3.12
+        uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
         with:
           python-version: "3.12"
 
+      - name: Install locked dependencies
+        run: python -m pip install --require-hashes --no-deps -r requirements-lock.txt
+
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
-
-      - name: Install build dependencies
-        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt pyinstaller
 
       - name: Build NSO-GC-Bridge.exe
         run: >
@@ -41,17 +48,34 @@ jobs:
           "$hash  NSO-GC-Bridge.exe" | Out-File -Encoding ascii dist\NSO-GC-Bridge.exe.sha256
           Get-Content dist\NSO-GC-Bridge.exe.sha256
 
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@c074443f1aee8d4aeeae555aebba3282517141b2 # v2.2.3
+        with:
+          subject-path: dist/NSO-GC-Bridge.exe
+
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: NSO-GC-Bridge-windows
           path: |
             dist/NSO-GC-Bridge.exe
             dist/NSO-GC-Bridge.exe.sha256
 
-      - name: Attach to GitHub Release (on tag push)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e # v4.2.1
+        with:
+          name: NSO-GC-Bridge-windows
+          path: dist
+
+      - name: Attach files to GitHub Release
+        uses: softprops/action-gh-release@c95fe1489396fe8a9eb87c0abf8aa5b2ef267fda # v2.2.1
         with:
           generate_release_notes: true
           files: |
