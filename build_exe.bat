@@ -9,6 +9,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
+set VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true
 python -m pip install --require-hashes --no-deps -r requirements-lock.txt
 if errorlevel 1 (
   echo Error: Failed to install locked dependencies.
