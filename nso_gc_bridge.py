@@ -38,7 +38,7 @@ import sys
 import threading
 import time
 
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 
 VID, PID = 0x057E, 0x2073
 GC_REPORT_ID = 0x0A          # input report id for the GameCube controller
