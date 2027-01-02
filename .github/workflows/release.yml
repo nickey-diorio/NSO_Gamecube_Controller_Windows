@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - "v*"
+    branches:
+      - "beta/*"
   workflow_dispatch:
 
 permissions:
@@ -41,7 +43,7 @@ jobs:
           python -m PyInstaller --noconfirm --onefile --windowed --name NSO-GC-Bridge
           --icon "assets\app.ico" --add-data "assets\app.ico;assets"
           --collect-all vgamepad --collect-all libusb_package
-          --hidden-import hid --hidden-import usb.backend.libusb1 --hidden-import nso_gc_gui
+          --hidden-import hid --hidden-import usb.backend.libusb1 --hidden-import nso_gc_gui --hidden-import driver_setup
           nso_gc_bridge.py
 
       - name: Generate SHA-256 checksum
@@ -81,6 +83,7 @@ jobs:
         uses: softprops/action-gh-release@c95fe1489396fe8a9eb87c0abf8aa5b2ef267fda # v2.2.1
         with:
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-beta') || contains(github.ref_name, '-rc') }}
           files: |
             dist/NSO-GC-Bridge.exe
             dist/NSO-GC-Bridge.exe.sha256
