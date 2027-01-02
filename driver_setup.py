@@ -55,16 +55,22 @@ def is_vigembus_installed():
 
 
 def get_bundled_vigembus_msi():
-    """Locate the official signed ViGEmBusSetup_x64.msi bundled with vgamepad."""
+    """Locate the official signed ViGEmBusSetup_x64.msi bundled with vgamepad.
+
+    Uses importlib.util.find_spec so it never executes vgamepad/__init__.py
+    on machines where ViGEmBus is not installed yet.
+    """
     candidates = [
         os.path.join(_asset_root(), "vgamepad", "win", "vigem", "install", "x64", "ViGEmBusSetup_x64.msi"),
     ]
     try:
-        import vgamepad
-        candidates.insert(
-            0,
-            os.path.join(os.path.dirname(vgamepad.__file__), "win", "vigem", "install", "x64", "ViGEmBusSetup_x64.msi"),
-        )
+        import importlib.util
+        spec = importlib.util.find_spec("vgamepad")
+        if spec and spec.origin:
+            candidates.insert(
+                0,
+                os.path.join(os.path.dirname(spec.origin), "win", "vigem", "install", "x64", "ViGEmBusSetup_x64.msi"),
+            )
     except Exception:
         pass
     for path in candidates:
