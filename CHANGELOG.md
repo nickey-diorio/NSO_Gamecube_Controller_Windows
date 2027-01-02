@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.0-beta.1 (Jan 2027, Pre-release)
+- Kept on separate branch `beta/one-click-setup` (stable `main` / `v1.1.3` unchanged)
+- Added `driver_setup.py` to check ViGEmBus and `057E:2073` USB interface drivers live without needing admin rights
+- Setup Guide is now a live One-Click Driver Setup assistant that launches the bundled signed `ViGEmBusSetup_x64.msi` and downloads/SHA-256-verifies official `zadig-2.9.exe`
+- Warns immediately if Interface 0 (`MI_00`) looks replaced with WinUSB
+- Shows a setup banner on the main window when ViGEmBus is missing
+- Added unit tests for PnP parsing, Zadig `oem*.inf` detection, MSI lookup, and checksum verification (14/14 passing)
+
 ## v1.1.3 (Jan 2027)
 - Set `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true` during installs so `vgamepad`'s `setup.py` does not launch an interactive ViGEmBus MSI wizard and hang headless CI builds
 - Added a 15-minute job timeout to the build job

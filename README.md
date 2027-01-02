@@ -1,5 +1,7 @@
 # NSO GameCube Controller Bridge (Windows, USB)
 
+> **Beta branch (`beta/one-click-setup`, `v1.2.0-beta.1`):** This branch tests the new in-app One-Click Driver Setup assistant. For the stable release, stick to [`main`](https://github.com/nickey-diorio/NSO_Gamecube_Controller_Windows/tree/main) and [v1.1.3 (`releases/latest`)](https://github.com/nickey-diorio/NSO_Gamecube_Controller_Windows/releases/latest).
+
 This tool lets you use the Nintendo Switch Online (Switch 2) GameCube controller on Windows 10 or 11 over USB-C. It exposes the controller as a virtual Xbox 360 pad with analog triggers and rumble, so it works with Dolphin, Steam, and any XInput game.
 
 <!-- NICKEY: 1-2 sentences in your words on why you built this / what was annoying to figure out -->
