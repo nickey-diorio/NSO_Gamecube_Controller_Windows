@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.0-beta.2 (Jan 2027, Pre-release)
+- Added a native Windows system tray icon (`tray_icon.py`, zero extra dependencies)
+- Minimizing or closing (`X`) the window now hides it to the system tray (the `^` chevron area by the clock) so the bridge keeps running in the background
+- Left-click or double-click the tray icon to reopen; right-click for Open Window, Start/Stop Bridge, and Exit
+- Added a "To Tray" button and a "Minimize/close to tray" toggle in the footer (on by default)
+- Tray tooltip tracks live bridge status and shows a one-time notice the first time it hides
+
 ## v1.2.0-beta.1 (Jan 2027, Pre-release)
 - Kept on separate branch `beta/one-click-setup` (stable `main` / `v1.1.3` unchanged)
 - Added `driver_setup.py` to check ViGEmBus and `057E:2073` USB interface drivers live without needing admin rights
