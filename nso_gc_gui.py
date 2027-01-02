@@ -13,6 +13,7 @@ import webbrowser
 
 import nso_gc_bridge as br
 import driver_setup as ds
+import tray_icon as ti
 
 # Theme colors (GameCube Indigo + Dark Slate)
 BG = "#1b1a26"
@@ -192,12 +193,18 @@ class BridgeApp:
         self.deadzone_var = tk.DoubleVar(value=0.05)
         self.rumble_var = tk.BooleanVar(value=True)
         self.minimal_var = tk.BooleanVar(value=False)
+        self.tray_mode_var = tk.BooleanVar(value=True)
+        self._tray_hint_shown = False
+        self._closing = False
+        self.tray = None
 
         self._style_ttk()
         self._build_ui()
+        self._init_tray(ico)
         self._poll_queue()
 
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.root.bind("<Unmap>", self._on_unmap)
         self._log(f"Ready. NSO GameCube Controller Bridge v{br.__version__}")
         self._log("Click 'Start Bridge' after plugging in your controller over USB-C.")
         self._check_setup_banner()
@@ -276,6 +283,11 @@ class BridgeApp:
                   bg="#34314a", fg=TEXT, activebackground="#454161",
                   activeforeground=TEXT, relief="flat", bd=0,
                   font=("Segoe UI", 9), padx=12, pady=7, cursor="hand2").pack(side="right", padx=(0, 6))
+        if ti.is_supported():
+            tk.Button(r1, text="To Tray", command=self.hide_to_tray,
+                      bg="#34314a", fg=TEXT, activebackground="#454161",
+                      activeforeground=TEXT, relief="flat", bd=0,
+                      font=("Segoe UI", 9), padx=10, pady=7, cursor="hand2").pack(side="right", padx=(0, 6))
 
         # Row 2: Settings
         r2 = tk.Frame(ctrl, bg=CARD)
@@ -328,13 +340,63 @@ class BridgeApp:
         ftr.pack(fill="x")
         tk.Label(ftr, text="Wired USB only • Unofficial tool, not affiliated with Nintendo",
                  bg="#14131d", fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        if ti.is_supported():
+            tk.Checkbutton(ftr, text="Minimize/close to tray", variable=self.tray_mode_var,
+                           bg="#14131d", fg=MUTED, selectcolor="#171622", activebackground="#14131d",
+                           activeforeground=TEXT, font=("Segoe UI", 8)).pack(side="left", padx=(14, 0))
         link = tk.Label(ftr, text="nickeydiorio.com", bg="#14131d", fg="#9a86f2",
                         font=("Segoe UI", 8, "underline"), cursor="hand2")
         link.pack(side="right")
         link.bind("<Button-1>", lambda _e: webbrowser.open("https://nickeydiorio.com"))
 
+    def _init_tray(self, icon_path):
+        if not ti.is_supported():
+            return
+        self.tray = ti.TrayIcon(
+            icon_path=icon_path,
+            tooltip=f"NSO GameCube Bridge v{br.__version__} - Stopped",
+            on_restore=lambda: self.root.after(0, self.restore_from_tray),
+            on_toggle_bridge=lambda: self.root.after(0, self.toggle_bridge),
+            on_exit=lambda: self.root.after(0, self._force_quit),
+        )
+        if not self.tray.start():
+            self.tray = None
+
+    def _on_unmap(self, event):
+        if event.widget is not self.root or self._closing or not self.tray:
+            return
+        if not self.tray_mode_var.get():
+            return
+        if self.root.state() == "iconic":
+            self.root.after(10, self._hide_if_iconic)
+
+    def _hide_if_iconic(self):
+        if not self._closing and self.tray and self.tray_mode_var.get() and self.root.state() == "iconic":
+            self.hide_to_tray()
+
+    def hide_to_tray(self):
+        if self._closing or not self.tray:
+            return
+        self.root.withdraw()
+        if not self._tray_hint_shown:
+            self._tray_hint_shown = True
+            self.tray.show_balloon(
+                "NSO GameCube Controller Bridge",
+                "Still running in the system tray (^). Click the icon to reopen, or right-click to Exit.",
+            )
+
+    def restore_from_tray(self):
+        if self._closing:
+            return
+        self.root.deiconify()
+        self.root.state("normal")
+        self.root.lift()
+        self.root.focus_force()
+
     def _set_status(self, text, color=MUTED):
         self.status_pill.config(text=f"● {text}", fg=color)
+        if self.tray:
+            self.tray.set_tooltip(f"NSO GameCube Bridge - {text}")
 
     def _log(self, msg):
         ts = datetime.datetime.now().strftime("%H:%M:%S")
@@ -359,6 +421,8 @@ class BridgeApp:
             elif kind == "stopped":
                 self.running = False
                 self.connected = False
+                if self.tray:
+                    self.tray.set_running(False)
                 self.btn_toggle.config(text="Start Bridge", bg=ACCENT)
                 self._set_status("Stopped", MUTED)
                 self.monitor.update_state((0, 0, 0, 0, 0, 0, 0), self.deadzone_var.get(), False)
@@ -376,6 +440,8 @@ class BridgeApp:
         if self.running:
             return
         self.running = True
+        if self.tray:
+            self.tray.set_running(True)
         self.stop_event.clear()
         self.btn_toggle.config(text="Stop Bridge", bg="#b83244")
         self._set_status("Starting...", AMBER)
@@ -608,7 +674,19 @@ class BridgeApp:
         poll()
 
     def _on_close(self):
+        if self.tray and self.tray_mode_var.get():
+            self.hide_to_tray()
+            return
+        self._force_quit()
+
+    def _force_quit(self):
+        if self._closing:
+            return
+        self._closing = True
         self.stop_event.set()
+        if self.tray:
+            self.tray.stop()
+            self.tray = None
         self.root.after(120, self.root.destroy)
 
 
