@@ -20,7 +20,7 @@ if errorlevel 1 (
 python -m PyInstaller --noconfirm --onefile --windowed --name NSO-GC-Bridge ^
   --icon "assets\app.ico" --add-data "assets\app.ico;assets" ^
   --collect-all vgamepad --collect-all libusb_package ^
-  --hidden-import hid --hidden-import usb.backend.libusb1 --hidden-import nso_gc_gui --hidden-import driver_setup ^
+  --hidden-import hid --hidden-import usb.backend.libusb1 --hidden-import nso_gc_gui --hidden-import driver_setup --hidden-import tray_icon ^
   nso_gc_bridge.py
 if errorlevel 1 (
   echo Error: PyInstaller build failed.
