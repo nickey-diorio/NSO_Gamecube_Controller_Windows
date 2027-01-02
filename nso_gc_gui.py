@@ -12,6 +12,7 @@ from tkinter import ttk
 import webbrowser
 
 import nso_gc_bridge as br
+import driver_setup as ds
 
 # Theme colors (GameCube Indigo + Dark Slate)
 BG = "#1b1a26"
@@ -199,6 +200,7 @@ class BridgeApp:
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._log(f"Ready. NSO GameCube Controller Bridge v{br.__version__}")
         self._log("Click 'Start Bridge' after plugging in your controller over USB-C.")
+        self._check_setup_banner()
         # Auto-start bridge thread gently so users just launch & play
         self.root.after(250, self.start_bridge)
 
@@ -231,6 +233,14 @@ class BridgeApp:
 
         wrap = tk.Frame(self.root, bg=BG, padx=16, pady=12)
         wrap.pack(fill="both", expand=True)
+
+        # Subtle one-time setup banner (shown only if ViGEmBus is missing)
+        self.setup_banner = tk.Frame(wrap, bg="#352a16", highlightbackground=AMBER, highlightthickness=1, padx=12, pady=6)
+        tk.Label(self.setup_banner, text="First-time setup needed: ViGEmBus driver is not installed yet.",
+                 bg="#352a16", fg=AMBER, font=("Segoe UI", 9, "bold")).pack(side="left")
+        tk.Button(self.setup_banner, text="One-Click Setup", command=self.open_setup,
+                  bg=AMBER, fg="#171622", relief="flat", bd=0,
+                  font=("Segoe UI", 8, "bold"), padx=10, pady=3, cursor="hand2").pack(side="right")
 
         # Live input monitor (centered inside card so canvas keeps clean proportions at any DPI)
         mon_wrap = tk.Frame(wrap, bg=CARD, highlightbackground=CARD_EDGE, highlightthickness=1)
@@ -423,11 +433,20 @@ class BridgeApp:
         self.root.clipboard_append(txt)
         self._log("(Log copied to clipboard.)")
 
+    def _check_setup_banner(self):
+        try:
+            if not ds.is_vigembus_installed():
+                self.setup_banner.pack(fill="x", pady=(0, 8), before=self.setup_banner.master.winfo_children()[1])
+            else:
+                self.setup_banner.pack_forget()
+        except Exception:
+            pass
+
     def open_setup(self):
         dlg = tk.Toplevel(self.root)
-        dlg.title("One-Time Setup Guide")
+        dlg.title("One-Click Driver Setup (Beta)")
         dlg.configure(bg=BG)
-        dlg.geometry("580x455")
+        dlg.geometry("720x610")
         ico = _asset_path(os.path.join("assets", "app.ico"))
         if os.path.exists(ico):
             try:
@@ -440,28 +459,153 @@ class BridgeApp:
         box = tk.Frame(dlg, bg=CARD, padx=16, pady=14, highlightbackground=CARD_EDGE, highlightthickness=1)
         box.pack(fill="both", expand=True, padx=12, pady=12)
 
-        tk.Label(box, text="One-Time Setup (Windows 10/11)", bg=CARD, fg=TEXT,
-                 font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 8))
-        steps = (
-            "1. Install ViGEmBus (virtual Xbox 360 controller driver),\n"
-            "   then reboot if asked.\n\n"
-            "2. Plug your NSO GameCube controller in with USB-C.\n\n"
-            "3. Open Zadig → Options → List All Devices.\n"
-            "   Pick ONLY the entry that says Interface 1 (057E:2073),\n"
-            "   choose WinUSB, and click Install/Replace Driver.\n"
-            "   Do NOT replace Interface 0!\n\n"
-            "4. Unplug & replug the controller, then click Start Bridge."
+        tk.Label(box, text="One-Click Driver Setup (Windows 10/11)", bg=CARD, fg=TEXT,
+                 font=("Segoe UI", 12, "bold")).pack(anchor="w")
+        tk.Label(box, text="Checks what your PC still needs and launches official signed installers.",
+                 bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w", pady=(2, 10))
+
+        # Status rows
+        rows = tk.Frame(box, bg="#1e1c2b", highlightbackground=CARD_EDGE, highlightthickness=1, padx=12, pady=10)
+        rows.pack(fill="x", pady=(0, 10))
+
+        def mk_row(title, btn_text=None, cmd=None):
+            f = tk.Frame(rows, bg="#1e1c2b")
+            f.pack(fill="x", pady=5)
+            lbl_st = tk.Label(f, text="…", bg="#1e1c2b", fg=AMBER, width=3, font=("Segoe UI", 10, "bold"))
+            lbl_st.pack(side="left")
+            btn = None
+            if btn_text and cmd:
+                btn = tk.Button(f, text=btn_text, command=cmd, bg=ACCENT, fg="#fff",
+                                relief="flat", bd=0, font=("Segoe UI", 8, "bold"),
+                                padx=12, pady=5, cursor="hand2")
+                btn.pack(side="right", padx=(10, 0))
+            txt_col = tk.Frame(f, bg="#1e1c2b")
+            txt_col.pack(side="left", fill="x", expand=True)
+            tk.Label(txt_col, text=title, bg="#1e1c2b", fg=TEXT, font=("Segoe UI", 9, "bold")).pack(anchor="w")
+            lbl_sub = tk.Label(txt_col, text="Checking...", bg="#1e1c2b", fg=MUTED, font=("Segoe UI", 8))
+            lbl_sub.pack(anchor="w")
+            return lbl_st, lbl_sub, btn
+
+        msg_var = tk.StringVar(value="")
+
+        def do_install_vigem():
+            try:
+                ds.install_vigembus()
+                msg_var.set("Launched bundled signed ViGEmBus installer. Finish it, then wait a second or click Recheck.")
+                self._log("Launched bundled ViGEmBusSetup_x64.msi.")
+            except Exception as e:
+                msg_var.set(f"Could not launch ViGEmBus installer: {e}")
+
+        def do_open_zadig():
+            msg_var.set("Downloading & verifying official zadig-2.9.exe (SHA-256 check)...")
+            btn_zadig.config(state="disabled")
+
+            def work():
+                try:
+                    exe = ds.download_and_verify_zadig()
+                    ds.launch_zadig(exe)
+                    self.root.after(0, lambda: (
+                        msg_var.set("Zadig opened! In Zadig: Options > List All Devices > pick Interface 1 (057E:2073) > WinUSB > Install Driver."),
+                        btn_zadig.config(state="normal")
+                    ))
+                    self._log("Verified and launched official zadig-2.9.exe.")
+                except Exception as e:
+                    self.root.after(0, lambda err=e: (
+                        msg_var.set(f"Zadig error: {err}"),
+                        btn_zadig.config(state="normal")
+                    ))
+
+            threading.Thread(target=work, daemon=True).start()
+
+        s1_icon, s1_sub, btn_vigem = mk_row("1. ViGEmBus virtual controller driver", "Install ViGEmBus", do_install_vigem)
+        s2_icon, s2_sub, _ = mk_row("2. NSO GameCube controller plugged in (USB-C)")
+        s3_icon, s3_sub, btn_zadig = mk_row("3. WinUSB on Interface 1 (057E:2073, MI_01)", "Open Zadig", do_open_zadig)
+
+        # Quick Zadig cheat sheet
+        cheat = tk.Label(
+            box,
+            text=(
+                "When Zadig opens:\n"
+                "  • Click Options → List All Devices\n"
+                "  • Pick ONLY the entry ending in Interface 1 (VID 057E, PID 2073)\n"
+                "  • Leave Interface 0 alone! Target driver = WinUSB → Install / Replace Driver\n"
+                "  • Unplug and replug the controller once finished"
+            ),
+            bg=CARD, fg=MUTED, justify="left", font=("Segoe UI", 8)
         )
-        tk.Label(box, text=steps, bg=CARD, fg=TEXT, justify="left", font=("Segoe UI", 9)).pack(anchor="w")
+        cheat.pack(anchor="w", pady=(0, 8))
+
+        status_lbl = tk.Label(box, textvariable=msg_var, bg=CARD, fg=AMBER,
+                              wraplength=560, justify="left", font=("Segoe UI", 8))
+        status_lbl.pack(anchor="w", pady=(0, 8))
+
+        alive = {"open": True}
+
+        def apply_status(st):
+            if not alive["open"] or not dlg.winfo_exists():
+                return
+            if st["vigembus"]:
+                s1_icon.config(text="✓", fg=GREEN)
+                s1_sub.config(text="Installed (virtual Xbox 360 driver ready)", fg=GREEN)
+                btn_vigem.config(text="Reinstall", bg="#34314a")
+            else:
+                s1_icon.config(text="✗", fg=AMBER)
+                s1_sub.config(text="Missing (bundled signed installer ready)" if st["vigembus_msi"] else "Missing (use manual link below)", fg=AMBER)
+                btn_vigem.config(text="Install ViGEmBus", bg=ACCENT)
+
+            if st["present"]:
+                s2_icon.config(text="✓", fg=GREEN)
+                s2_sub.config(text="Detected (057E:2073 connected over USB)", fg=GREEN)
+            else:
+                s2_icon.config(text="•", fg=AMBER)
+                s2_sub.config(text="Not detected yet (plug in with a USB-C data cable)", fg=MUTED)
+
+            if st["mi00_wrong_driver"]:
+                s3_icon.config(text="!", fg=RED)
+                s3_sub.config(text="Warning: Interface 0 looks replaced with WinUSB! Revert MI_00 to HID.", fg=RED)
+            elif st["mi01_winusb_ready"]:
+                s3_icon.config(text="✓", fg=GREEN)
+                s3_sub.config(text=f"Ready ({st['mi01_driver'] or 'WinUSB'} bound to Interface 1)", fg=GREEN)
+            elif st["present"]:
+                s3_icon.config(text="✗", fg=AMBER)
+                s3_sub.config(text=f"Needs WinUSB (currently: {st['mi01_driver'] or 'unbound'})", fg=AMBER)
+            else:
+                s3_icon.config(text="•", fg=MUTED)
+                s3_sub.config(text="Plug in the controller first to check Interface 1", fg=MUTED)
+            self._check_setup_banner()
+
+        def refresh_async():
+            if not alive["open"]:
+                return
+            threading.Thread(
+                target=lambda: self.root.after(0, lambda st=ds.check_all_status(): apply_status(st)),
+                daemon=True,
+            ).start()
+
+        def poll():
+            if not alive["open"] or not dlg.winfo_exists():
+                return
+            refresh_async()
+            dlg.after(2500, poll)
+
+        def on_close_dlg():
+            alive["open"] = False
+            dlg.destroy()
+
+        dlg.protocol("WM_DELETE_WINDOW", on_close_dlg)
 
         links = tk.Frame(box, bg=CARD)
-        links.pack(fill="x", pady=(14, 0))
-        tk.Button(links, text="Get ViGEmBus ↗", command=lambda: webbrowser.open("https://github.com/nefarius/ViGEmBus/releases"),
-                  bg=ACCENT, fg="#fff", relief="flat", padx=10, pady=5, cursor="hand2").pack(side="left")
-        tk.Button(links, text="Get Zadig ↗", command=lambda: webbrowser.open("https://zadig.akeo.ie/"),
-                  bg="#34314a", fg=TEXT, relief="flat", padx=10, pady=5, cursor="hand2").pack(side="left", padx=6)
-        tk.Button(links, text="Close", command=dlg.destroy,
+        links.pack(fill="x", pady=(6, 0))
+        tk.Button(links, text="Recheck", command=refresh_async,
+                  bg="#34314a", fg=TEXT, relief="flat", padx=10, pady=5, cursor="hand2").pack(side="left")
+        tk.Button(links, text="Manual ViGEmBus ↗", command=lambda: webbrowser.open("https://github.com/nefarius/ViGEmBus/releases"),
+                  bg="#34314a", fg=MUTED, relief="flat", padx=8, pady=5, cursor="hand2").pack(side="left", padx=(6, 0))
+        tk.Button(links, text="Manual Zadig ↗", command=lambda: webbrowser.open("https://zadig.akeo.ie/"),
+                  bg="#34314a", fg=MUTED, relief="flat", padx=8, pady=5, cursor="hand2").pack(side="left", padx=(6, 0))
+        tk.Button(links, text="Close", command=on_close_dlg,
                   bg="#34314a", fg=TEXT, relief="flat", padx=12, pady=5, cursor="hand2").pack(side="right")
+
+        poll()
 
     def _on_close(self):
         self.stop_event.set()
